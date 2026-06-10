@@ -34,6 +34,9 @@ import '../../features/certificates/mariage/presentation/screens/mariage_recap_s
 import '../../features/payment/presentation/screens/payment_screen.dart';
 import '../../features/payment/presentation/screens/payment_success_screen.dart';
 
+// ── Agent IA
+import '../../features/assistant/presentation/screens/agent_chat_screen.dart';
+
 // ── Dossiers
 import '../../features/dossiers/presentation/screens/dossiers_list_screen.dart';
 import '../../features/dossiers/presentation/screens/dossier_detail_screen.dart';
@@ -57,6 +60,9 @@ abstract class AppRoutes {
   static const home = '/home';
   static const dossiers = '/dossiers';
   static const profile = '/profile';
+
+  // Agent IA
+  static const agentChat = '/agent-chat';
 
   // Naissance
   static const naissanceBeneficiary = '/certificates/naissance/beneficiary';
@@ -309,6 +315,15 @@ final appRouterProvider = Provider.family<GoRouter, String>((ref, initialRoute) 
             child: PaymentSuccessScreen(dossierId: dossierId),
           );
         },
+      ),
+
+      // ── Agent IA ────────────────────────────────────────────
+      GoRoute(
+        path: AppRoutes.agentChat,
+        pageBuilder: (context, state) => _slidePage(
+          state: state,
+          child: const AgentChatScreen(),
+        ),
       ),
     ],
   );

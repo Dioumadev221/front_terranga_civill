@@ -44,6 +44,10 @@ class AssistantNotifier extends StateNotifier<AssistantState> {
     state = state.copyWith(messages: []);
   }
 
+  void addLocalMessage(MessageModel msg) {
+    state = state.copyWith(messages: [...state.messages, msg]);
+  }
+
   Future<void> sendMessage(String content) async {
     if (content.trim().isEmpty) return;
 

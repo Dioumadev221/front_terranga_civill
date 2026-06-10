@@ -9,15 +9,97 @@ import '../../../../core/utils/formatters.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../dossiers/presentation/providers/dossiers_provider.dart';
 
-class HomeScreen extends ConsumerWidget {
+// ── Modèle service rapide ─────────────────────────────────────
+class _QuickService {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  const _QuickService({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+}
+
+// ── Modèle service bientôt ────────────────────────────────────
+class _ComingSoon {
+  final IconData icon;
+  final String label;
+  const _ComingSoon({required this.icon, required this.label});
+}
+
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final user   = ref.watch(authProvider).user;
-    final prenom = user != null
-        ? AppFormatters.titleCase(user.nom.split(' ').first)
-        : 'Bienvenue';
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  // ── Tous les services disponibles ─────────────────────────────
+  List<_QuickService> get _allServices => [
+    _QuickService(
+      icon: Icons.article_outlined,
+      label: 'Naissance',
+      color: const Color(0xFF3B82F6),
+      onTap: () => context.push(AppRoutes.naissanceBeneficiary),
+    ),
+    _QuickService(
+      icon: Icons.favorite_rounded,
+      label: 'Mariage',
+      color: const Color(0xFFEC4899),
+      onTap: () => context.push(AppRoutes.mariageForm),
+    ),
+    _QuickService(
+      icon: Icons.local_florist_outlined,
+      label: 'Décès',
+      color: const Color(0xFF6366F1),
+      onTap: () => context.push(AppRoutes.decesForm),
+    ),
+    _QuickService(
+      icon: Icons.folder_copy_outlined,
+      label: 'Dossiers',
+      color: const Color(0xFF1D9E75),
+      onTap: () => context.go(AppRoutes.dossiers),
+    ),
+  ];
+
+  // ── Tous les services bientôt ──────────────────────────────────
+  static const _allComingSoon = [
+    _ComingSoon(icon: Icons.gavel_rounded,     label: 'Casier judiciaire'),
+    _ComingSoon(icon: Icons.public_rounded,    label: 'Nationalité'),
+    _ComingSoon(icon: Icons.badge_outlined,    label: 'Demande NINEA'),
+    _ComingSoon(icon: Icons.store_rounded,     label: 'Registre du Commerce'),
+  ];
+
+  List<_QuickService> get _filteredServices {
+    if (_query.isEmpty) return _allServices;
+    final q = _query.toLowerCase();
+    return _allServices.where((s) => s.label.toLowerCase().contains(q)).toList();
+  }
+
+  List<_ComingSoon> get _filteredComingSoon {
+    if (_query.isEmpty) return _allComingSoon;
+    final q = _query.toLowerCase();
+    return _allComingSoon.where((s) => s.label.toLowerCase().contains(q)).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered      = _filteredServices;
+    final filteredSoon  = _filteredComingSoon;
+    final hasResults    = filtered.isNotEmpty || filteredSoon.isNotEmpty;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
@@ -28,122 +110,81 @@ class HomeScreen extends ConsumerWidget {
 
             // ── Top bar ──────────────────────────────────────
             SliverToBoxAdapter(child: _TopBar(
-              prenom: prenom,
-              onNotifications: () => _showNotifications(context, ref),
+              onNotifications: () => _showNotifications(context),
             )),
 
             // ── Barre de recherche ───────────────────────────
-            SliverToBoxAdapter(child: _SearchBar()),
-
-            // ── Section : Services disponibles ──────────────
-            SliverToBoxAdapter(child: _SectionHeader(
-              title: 'Services disponibles',
-              actionLabel: 'Mes dossiers',
-              onAction: () => context.go(AppRoutes.dossiers),
+            SliverToBoxAdapter(child: _SearchBarWidget(
+              controller: _searchCtrl,
+              onChanged: (v) => setState(() => _query = v.trim()),
             )),
-            SliverToBoxAdapter(child: _QuickServices(context)),
 
-            // ── Section : Bientôt disponibles ───────────────
-            SliverToBoxAdapter(child: _SectionHeader(
-              title: 'Bientôt disponibles',
-              actionLabel: 'Voir tout',
-              onAction: () {},
-            )),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              sliver: SliverGrid(
-                delegate: SliverChildListDelegate(
-                  _comingSoonServices(context),
-                ),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 1.55,
+            // ── Résultat vide ────────────────────────────────
+            if (!hasResults)
+              SliverFillRemaining(
+                child: Center(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(Icons.search_off_rounded,
+                          size: 56, color: Color(0xFFCBD5E1)),
+                      const SizedBox(height: 12),
+                      Text('Aucun service trouvé',
+                          style: AppTextStyles.labelMedium.copyWith(
+                              color: const Color(0xFF94A3B8))),
+                    ],
+                  ),
                 ),
               ),
-            ),
 
-            // ── Délais de traitement ─────────────────────────
-            SliverToBoxAdapter(child: _SectionHeader(
-              title: 'Délais de traitement',
-            )),
-            SliverToBoxAdapter(child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-              child: _DelaiBanner(),
-            )),
+            // ── Services disponibles ─────────────────────────
+            if (filtered.isNotEmpty) ...[
+              SliverToBoxAdapter(child: _SectionHeader(
+                title: 'Services disponibles',
+                actionLabel: 'Mes dossiers',
+                onAction: () => context.go(AppRoutes.dossiers),
+              )),
+              SliverToBoxAdapter(child: SizedBox(
+                height: 120,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: filtered.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 16),
+                  itemBuilder: (_, i) => _QuickServiceTile(service: filtered[i]),
+                ),
+              )),
+            ],
+
+            // ── Bientôt disponibles ──────────────────────────
+            if (filteredSoon.isNotEmpty) ...[
+              SliverToBoxAdapter(child: _SectionHeader(
+                title: 'Bientôt disponibles',
+              )),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                sliver: SliverGrid(
+                  delegate: SliverChildBuilderDelegate(
+                    (_, i) => _ComingSoonCard(item: filteredSoon[i]),
+                    childCount: filteredSoon.length,
+                  ),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 12,
+                    crossAxisSpacing: 12,
+                    childAspectRatio: 1.55,
+                  ),
+                ),
+              ),
+            ],
+
           ],
         ),
       ),
     );
   }
 
-  // ── Services rapides disponibles (scroll horizontal) ──────────
-  Widget _QuickServices(BuildContext context) {
-    final services = [
-      _QuickService(
-        icon: Icons.article_outlined,
-        label: 'Naissance',
-        color: const Color(0xFF3B82F6),
-        onTap: () => context.push(AppRoutes.naissanceBeneficiary),
-      ),
-      _QuickService(
-        icon: Icons.favorite_rounded,
-        label: 'Mariage',
-        color: const Color(0xFFEC4899),
-        onTap: () => context.push(AppRoutes.mariageForm),
-      ),
-      _QuickService(
-        icon: Icons.local_florist_outlined,
-        label: 'Décès',
-        color: const Color(0xFF6366F1),
-        onTap: () => context.push(AppRoutes.decesForm),
-      ),
-      _QuickService(
-        icon: Icons.folder_copy_outlined,
-        label: 'Dossiers',
-        color: const Color(0xFF1D9E75),
-        onTap: () => context.go(AppRoutes.dossiers),
-      ),
-    ];
-
-    return SizedBox(
-      height: 100,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: services.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 16),
-        itemBuilder: (_, i) => _QuickServiceTile(service: services[i]),
-      ),
-    );
-  }
-
-  // ── Services bientôt disponibles ─────────────────────────────
-  List<Widget> _comingSoonServices(BuildContext context) => [
-    _ComingSoonCard(
-      icon: Icons.gavel_rounded,
-      label: 'Casier judiciaire',
-      color: const Color(0xFF8B5CF6),
-    ),
-    _ComingSoonCard(
-      icon: Icons.public_rounded,
-      label: 'Nationalité',
-      color: const Color(0xFF0EA5E9),
-    ),
-    _ComingSoonCard(
-      icon: Icons.badge_outlined,
-      label: 'Demande NINEA',
-      color: const Color(0xFFF59E0B),
-    ),
-    _ComingSoonCard(
-      icon: Icons.store_rounded,
-      label: 'Registre du Commerce',
-      color: const Color(0xFF10B981),
-    ),
-  ];
-
-  void _showNotifications(BuildContext context, WidgetRef ref) {
+  void _showNotifications(BuildContext context) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -157,9 +198,8 @@ class HomeScreen extends ConsumerWidget {
 
 // ── Top Bar ───────────────────────────────────────────────────
 class _TopBar extends StatelessWidget {
-  final String prenom;
   final VoidCallback onNotifications;
-  const _TopBar({required this.prenom, required this.onNotifications});
+  const _TopBar({required this.onNotifications});
 
   static const _navy = Color(0xFF0A1F5C);
 
@@ -170,59 +210,46 @@ class _TopBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
         children: [
-          // Logo
+          // Logo agrandi
           Image.asset(Assets.logoTeranga,
-              width: 40, height: 40, fit: BoxFit.contain),
-          const SizedBox(width: 10),
-          // Titre + salut
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('TERANGA CIVIL',
-                    style: TextStyle(
-                      color: _navy,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      fontFamily: 'Poppins',
-                      letterSpacing: 1,
-                    )),
-                Text(
-                  'Bonjour, $prenom 👋',
-                  style: const TextStyle(
-                    color: Color(0xFF888888),
-                    fontSize: 11,
-                    fontFamily: 'Poppins',
-                  ),
-                ),
-              ],
-            ),
+              width: 64, height: 64, fit: BoxFit.contain),
+          const SizedBox(width: 12),
+          // Titre seul (sans bonjour)
+          const Expanded(
+            child: Text('TERANGA CIVIL',
+                style: TextStyle(
+                  color: _navy,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  fontFamily: 'Poppins',
+                  letterSpacing: 1.2,
+                )),
           ),
           // Cloche
           GestureDetector(
             onTap: onNotifications,
             child: Container(
-              width: 40,
-              height: 40,
+              width: 42,
+              height: 42,
               decoration: BoxDecoration(
                 color: const Color(0xFFF0F4FF),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(Icons.notifications_outlined,
-                  color: _navy, size: 20),
+                  color: _navy, size: 22),
             ),
           ),
           const SizedBox(width: 8),
           // Paramètres
           Container(
-            width: 40,
-            height: 40,
+            width: 42,
+            height: 42,
             decoration: BoxDecoration(
               color: const Color(0xFFF0F4FF),
               borderRadius: BorderRadius.circular(12),
             ),
             child: const Icon(Icons.settings_outlined,
-                color: _navy, size: 20),
+                color: _navy, size: 22),
           ),
         ],
       ),
@@ -230,46 +257,62 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-// ── Search Bar ────────────────────────────────────────────────
-class _SearchBar extends StatelessWidget {
+// ── Search Bar (fonctionnelle) ────────────────────────────────
+class _SearchBarWidget extends StatelessWidget {
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  const _SearchBarWidget({required this.controller, required this.onChanged});
+
   @override
   Widget build(BuildContext context) {
     return Container(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-      child: Container(
-        height: 46,
-        decoration: BoxDecoration(
-          color: const Color(0xFFF5F7FA),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        style: const TextStyle(
+          fontSize: 14,
+          fontFamily: 'Poppins',
+          color: Color(0xFF1F2937),
         ),
-        child: Row(
-          children: [
-            const SizedBox(width: 14),
-            const Icon(Icons.search_rounded,
-                color: Color(0xFF9CA3AF), size: 20),
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Text('Rechercher un service...',
-                  style: TextStyle(
-                    color: Color(0xFF9CA3AF),
-                    fontSize: 13,
-                    fontFamily: 'Poppins',
-                  )),
-            ),
-            Container(
-              margin: const EdgeInsets.all(6),
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: const Color(0xFF0A1F5C).withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(Icons.mic_outlined,
-                  color: Color(0xFF0A1F5C), size: 18),
-            ),
-          ],
+        decoration: InputDecoration(
+          hintText: 'Rechercher un service...',
+          hintStyle: const TextStyle(
+            color: Color(0xFF9CA3AF),
+            fontSize: 14,
+            fontFamily: 'Poppins',
+          ),
+          prefixIcon: const Icon(Icons.search_rounded,
+              color: Color(0xFF9CA3AF), size: 22),
+          suffixIcon: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (_, val, __) => val.text.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.close_rounded,
+                        color: Color(0xFF9CA3AF), size: 20),
+                    onPressed: () {
+                      controller.clear();
+                      onChanged('');
+                    },
+                  )
+                : const SizedBox.shrink(),
+          ),
+          filled: true,
+          fillColor: const Color(0xFFF5F7FA),
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFFE5E7EB)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: const BorderSide(color: Color(0xFF0A1F5C), width: 1.5),
+          ),
         ),
       ),
     );
@@ -293,7 +336,7 @@ class _SectionHeader extends StatelessWidget {
           Text(title,
               style: const TextStyle(
                 color: Color(0xFF0A1F5C),
-                fontSize: 15,
+                fontSize: 17,
                 fontWeight: FontWeight.w700,
                 fontFamily: 'Poppins',
               )),
@@ -303,7 +346,7 @@ class _SectionHeader extends StatelessWidget {
               child: Text(actionLabel!,
                   style: const TextStyle(
                     color: Color(0xFF1D9E75),
-                    fontSize: 12,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                     fontFamily: 'Poppins',
                   )),
@@ -312,20 +355,6 @@ class _SectionHeader extends StatelessWidget {
       ),
     );
   }
-}
-
-// ── Quick Service data ────────────────────────────────────────
-class _QuickService {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final VoidCallback onTap;
-  const _QuickService({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.onTap,
-  });
 }
 
 // ── Quick Service Tile ────────────────────────────────────────
@@ -338,29 +367,29 @@ class _QuickServiceTile extends StatelessWidget {
     return GestureDetector(
       onTap: service.onTap,
       child: SizedBox(
-        width: 72,
+        width: 86,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 58,
-              height: 58,
+              width: 68,
+              height: 68,
               decoration: BoxDecoration(
                 color: service.color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                    color: service.color.withValues(alpha: 0.2)),
+                    color: service.color.withValues(alpha: 0.25), width: 1.5),
               ),
-              child: Icon(service.icon, color: service.color, size: 26),
+              child: Icon(service.icon, color: service.color, size: 30),
             ),
-            const SizedBox(height: 7),
+            const SizedBox(height: 8),
             Text(
               service.label,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Color(0xFF374151),
-                fontSize: 11,
-                fontWeight: FontWeight.w500,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
                 fontFamily: 'Poppins',
               ),
             ),
@@ -371,31 +400,18 @@ class _QuickServiceTile extends StatelessWidget {
   }
 }
 
-// ── Coming Soon Card ──────────────────────────────────────────
+// ── Coming Soon Card (grisée) ─────────────────────────────────
 class _ComingSoonCard extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  const _ComingSoonCard({
-    required this.icon,
-    required this.label,
-    required this.color,
-  });
+  final _ComingSoon item;
+  const _ComingSoonCard({required this.item});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: const Color(0xFFE2E8F0)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -405,10 +421,10 @@ class _ComingSoonCard extends StatelessWidget {
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
+                color: const Color(0xFFCBD5E1),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Icon(icon, color: color, size: 22),
+              child: Icon(item.icon, color: const Color(0xFF94A3B8), size: 22),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -416,9 +432,9 @@ class _ComingSoonCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(label,
+                  Text(item.label,
                       style: const TextStyle(
-                        color: Color(0xFF1F2937),
+                        color: Color(0xFF94A3B8),
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         fontFamily: 'Poppins',
@@ -430,12 +446,12 @@ class _ComingSoonCard extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                      color: const Color(0xFFE2E8F0),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: const Text('Bientôt',
                         style: TextStyle(
-                          color: Color(0xFFF59E0B),
+                          color: Color(0xFF94A3B8),
                           fontSize: 9,
                           fontWeight: FontWeight.w700,
                           fontFamily: 'Poppins',
@@ -451,98 +467,132 @@ class _ComingSoonCard extends StatelessWidget {
   }
 }
 
-// ── Délai Banner ──────────────────────────────────────────────
-class _DelaiBanner extends StatelessWidget {
+// ── Lion Assistant Banner ─────────────────────────────────────
+class _LionAssistantBanner extends StatelessWidget {
+  const _LionAssistantBanner();
+
   @override
   Widget build(BuildContext context) {
-    final items = [
-      _DelaiItem(icon: Icons.article_outlined,
-          label: 'Certificat de naissance',
-          delai: '3 jours ouvrés',
-          color: const Color(0xFF3B82F6)),
-      _DelaiItem(icon: Icons.favorite_rounded,
-          label: 'Certificat de mariage',
-          delai: '5 jours ouvrés',
-          color: const Color(0xFFEC4899)),
-      _DelaiItem(icon: Icons.local_florist_outlined,
-          label: 'Certificat de décès',
-          delai: '3 jours ouvrés',
-          color: const Color(0xFF6366F1)),
-    ];
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        children: List.generate(items.length, (i) => Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: 16, vertical: 12),
-              child: Row(children: [
-                Container(
-                  width: 36,
-                  height: 36,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // ── Bouton micro agent IA ─────────────────────
+              GestureDetector(
+                onTap: () {/* lancer agent vocal */},
+                child: Container(
+                  width: 90,
+                  height: 90,
                   decoration: BoxDecoration(
-                    color: items[i].color.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10),
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF1DB954),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF1DB954).withValues(alpha: 0.45),
+                        blurRadius: 20,
+                        spreadRadius: 2,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
-                  child: Icon(items[i].icon,
-                      color: items[i].color, size: 18),
+                  child: const Icon(
+                    Icons.mic_rounded,
+                    color: Colors.white,
+                    size: 44,
+                  ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(child: Text(items[i].label,
-                    style: const TextStyle(
-                      color: Color(0xFF374151),
-                      fontSize: 12,
-                      fontFamily: 'Poppins',
-                    ))),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF1D9E75).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(items[i].delai,
-                      style: const TextStyle(
-                        color: Color(0xFF1D9E75),
-                        fontSize: 10,
+              ),
+              const SizedBox(width: 16),
+              // ── Texte ─────────────────────────────────────
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Badge agent IA
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0A1F5C).withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Text(
+                        '🤖  Agent IA — Teranga',
+                        style: TextStyle(
+                          color: Color(0xFF0A1F5C),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          fontFamily: 'Poppins',
+                          letterSpacing: 0.3,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Faites vos demandes en parlant',
+                      style: TextStyle(
+                        color: Color(0xFF0A1F5C),
+                        fontSize: 14,
                         fontWeight: FontWeight.w700,
                         fontFamily: 'Poppins',
-                      )),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Dites simplement ce dont vous avez besoin — extrait de naissance, acte de mariage ou de décès — et notre agent IA collecte toutes les informations nécessaires pour vous.',
+                      style: TextStyle(
+                        color: const Color(0xFF6B7280),
+                        fontSize: 11,
+                        fontFamily: 'Poppins',
+                        height: 1.55,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    GestureDetector(
+                      onTap: () {/* navigation vers agent IA */},
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0A1F5C),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'Parler à l\'agent  →',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            fontFamily: 'Poppins',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ]),
-            ),
-            if (i < items.length - 1)
-              const Divider(height: 1, indent: 64),
-          ],
-        )),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
-}
-
-class _DelaiItem {
-  final IconData icon;
-  final String label;
-  final String delai;
-  final Color color;
-  const _DelaiItem({
-    required this.icon,
-    required this.label,
-    required this.delai,
-    required this.color,
-  });
 }
 
 // ── Notification Sheet ────────────────────────────────────────
@@ -614,8 +664,7 @@ class _NotificationSheet extends ConsumerWidget {
           Expanded(
             child: dossiers.when(
               loading: () => const Center(
-                  child: CircularProgressIndicator(
-                      color: AppColors.primary)),
+                  child: CircularProgressIndicator(color: AppColors.primary)),
               error: (_, __) => Center(
                 child: Text('Impossible de charger les notifications.',
                     style: AppTextStyles.bodySmall),
@@ -624,10 +673,10 @@ class _NotificationSheet extends ConsumerWidget {
                 final items = list.map((d) {
                   final typeLabel =
                       AppFormatters.certTypeLabel(d.type).toLowerCase();
-                  String title;
-                  String subtitle;
-                  IconData icon;
-                  Color color;
+                  late String title;
+                  late String subtitle;
+                  late IconData icon;
+                  late Color color;
                   switch (d.status) {
                     case 'pret':
                       title = 'Certificat prêt à télécharger';
@@ -675,8 +724,7 @@ class _NotificationSheet extends ConsumerWidget {
                             color: AppColors.background,
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
-                              Icons.notifications_none_outlined,
+                          child: const Icon(Icons.notifications_none_outlined,
                               size: 36, color: AppColors.textHint),
                         ),
                         const SizedBox(height: 16),

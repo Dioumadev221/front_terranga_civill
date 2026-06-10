@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
-import '../../features/assistant/presentation/screens/assistant_sheet.dart';
 
 class MainScaffold extends StatelessWidget {
   final Widget child;
@@ -44,34 +44,62 @@ class MainScaffold extends StatelessWidget {
       body: Stack(
         children: [
           child,
-          // FAB mic — dans le body, centré au-dessus de "Dossiers"
+          // Bandeau assistante — en bas au-dessus de la barre de nav
           Positioned(
-            bottom: 7,
-            left: 270,
-            right: 0,
-            child: Center(
-              child: GestureDetector(
-                onTap: () => AssistantSheet.show(context),
-                child: Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: AppColors.secondary,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.secondary.withValues(alpha: 0.45),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
-                        spreadRadius: -2,
+            bottom: 20,
+            left: 16,
+            right: 16,
+            child: GestureDetector(
+              onTap: () => context.push(AppRoutes.agentChat),
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.15),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    // Avatar — zoom sur le visage
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(
+                        width: 56,
+                        height: 59,
+                        child: OverflowBox(
+                          maxWidth: 130,
+                          maxHeight: 140,
+                          alignment: const Alignment(0, -0.65),
+                          child: Image.asset(
+                            'assets/images/assistante.png',
+                            width: 130,
+                            height: 140,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.mic_rounded,
-                    color: Colors.white,
-                    size: 50,
-                  ),
+                    ),
+                    const SizedBox(width: 12),
+                    // Texte d'invitation
+                    Expanded(
+                      child: Text(
+                        'Besoin d\'aide ? Faites votre demande directement avec notre assistante !',
+                        style: AppTextStyles.bodySmall.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Icon(Icons.chevron_right_rounded,
+                        color: AppColors.secondary, size: 24),
+                  ],
                 ),
               ),
             ),
